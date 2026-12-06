@@ -1,77 +1,122 @@
-# AI-Powered Multilingual WhatsApp Business Assistant
+<div align="center">
 
-A local-first FastAPI backend for turning multilingual WhatsApp text and voice instructions
-into reviewed business transactions. Built as Assignment 3 for Advanced Web Technologies.
+# Multilingual WhatsApp Business Assistant
 
-**Development reference implementation — not production-ready. Real WhatsApp production
-messaging has not been fully verified.** Mock operation is the default. No customer dashboard,
-cloud deployment, real account identifiers, private recordings or credentials are included.
+### Run your shop by speaking.
 
-## Problem statement
+**A voice-first business assistant that turns everyday WhatsApp conversations into organized inventory, sales, purchases, and financial records.**
 
-Small businesses often record sales, purchases and customer credit informally across
-languages and voice notes. This project explores an auditable workflow that extracts
-business facts, asks for missing details and requires explicit owner confirmation before
-changing stock or financial records.
+Built for small businesses that want a simpler way to manage day-to-day operations—without learning spreadsheets or navigating a complex app.
 
-## Features
+[Explore the workflow](#see-it-in-action) · [Architecture](#architecture) · [Get started](#quick-start) · [Capabilities](#what-it-can-do)
 
-- Tenant-bound owner/staff authentication; products, customers and suppliers.
-- Decimal inventory, append-only stock movements and low-stock reporting.
-- Immutable drafts for sales, purchases, expenses and payments; balanced journals,
-  customer credit and supplier balances; atomic confirmed posting and no negative stock.
-- Meta Cloud API adapters, challenge verification, raw-body HMAC validation, authenticated
-  media retrieval, durable deduplication and tenant/owner routing.
-- Redis/Celery dispatch, PostgreSQL inbox/jobs/outbox, bounded retries, crash recovery,
-  per-business ordering and uncertain-delivery quarantine.
-- OpenAI and ElevenLabs STT/TTS adapters with offline mocks, strict structured extraction,
-  Urdu/Hindi/Roman Urdu product aliases, follow-up questions and Urdu response templates.
-- Tenant currency authority independent of transcript script; explicit foreign currency
-  requires clarification. Original transcription metadata is preserved locally.
-- Independent live/paid gates, bounded inputs/timeouts and conservative usage reservations.
-- A loopback webhook-only gateway and allowlisted diagnostic logging.
+</div>
 
-## High-level architecture
+---
+
+## Business management should be as easy as sending a voice note
+
+Shop owners often make sales, restock products, track credit, and manage payments while serving customers. Writing down every transaction takes time, and important details can be missed.
+
+**Multilingual WhatsApp Business Assistant** brings these activities into a familiar interface: **WhatsApp**. The owner describes what happened, the assistant identifies the relevant business details, asks questions when information is missing, and requests confirmation before updating records.
+
+**One conversation. Clearer records. More time to run the shop.**
+
+## See it in action
+
+Imagine a store owner sends this Urdu voice note:
+
+> 🎙️ **Owner:** “Aaj maine 10 kilo cheeni 180 rupay kilo ke hisaab se bechi hai.”
+>
+> **Assistant:** “10 kg sugar at PKR 180 per kg. Total: PKR 1,800. Was this a cash sale or credit?”
+>
+> **Owner:** “Cash.”
+>
+> **Assistant:** “Please confirm: record a cash sale of PKR 1,800 for 10 kg of sugar?”
+>
+> **Owner:** “Confirm.”
+>
+> **Assistant:** “Sale recorded. Remaining sugar stock: 90 kg.”
+
+**What happens behind the conversation:**
+
+- The voice message is transcribed and interpreted as a sale.
+- The product, quantity, unit price, and currency are validated against the shop's records.
+- Missing payment information is requested instead of guessed.
+- Stock and financial records are updated **only after explicit owner confirmation**.
+- The system prevents the same message from posting the sale twice.
+
+*This is an illustrative product conversation, validated through local mock workflows. Full live WhatsApp send/receive has not yet completed end-to-end acceptance testing.*
+
+## What it can do
+
+| Capability | How it helps |
+| --- | --- |
+| **Voice-first interaction** | Owners communicate in WhatsApp using voice notes or text instead of filling out forms. |
+| **Multilingual understanding** | Speech and language adapters support Urdu/Hindi-oriented workflows, Roman Urdu and product aliases; additional regional languages are being evaluated. |
+| **Sales and purchases** | Capture quantities, prices, totals, and payment context as structured business transactions. |
+| **Inventory management** | Maintain stock balances, record adjustments, and identify low-stock products. |
+| **Customer and supplier records** | Organize business contacts, customer credit, supplier balances, and related payments. |
+| **Expenses and accounting** | Track expenses, payments, and balanced financial entries using confirmed transactions. |
+| **Conversational clarification** | Ask follow-up questions when a price, unit, customer, or cash/credit status is unclear. |
+| **Spoken responses** | Generate Urdu voice replies through configurable text-to-speech providers. |
+| **Multiple businesses** | Isolate each shop's data with authenticated tenant and WhatsApp-channel ownership. |
+
+### Designed around trust, not guesswork
+
+Financial records should not depend on an AI model's assumptions. The assistant validates extracted values, relies on the authenticated shop's configured currency, requires explicit clarification for conflicting currencies, and confirms operations before posting. Duplicate events, retries, and uncertain deliveries are handled conservatively.
+
+## Architecture
 
 ```mermaid
-flowchart LR
-    WA[WhatsApp Cloud API] -->|Signed webhook| GW[Webhook-only gateway]
-    GW --> API[FastAPI]
-    API --> PG[(PostgreSQL inbox and jobs)]
-    API --> REDIS[(Redis dispatch)]
-    REDIS --> WORKER[Celery worker]
-    BEAT[Celery Beat recovery] --> PG
-    BEAT --> REDIS
-    WORKER --> PG
-    WORKER --> STT[Mock or approved STT provider]
-    STT --> INTENT[Strict intent validation and tenant lookup]
-    INTENT --> REVIEW[Clarification and owner confirmation]
-    REVIEW --> DOMAIN[Atomic inventory and finance services]
-    DOMAIN --> PG
-    WORKER --> OUTBOX[Durable reply outbox]
-    OUTBOX --> TTS[Mock or approved TTS provider]
-    TTS --> META[Mock or approved Meta adapter]
+flowchart TD
+    OWNER["Shop owner<br/>WhatsApp voice or text"]
+    META["WhatsApp Cloud API"]
+    GATEWAY["Webhook-only gateway<br/>Verification + HMAC signatures"]
+    API["FastAPI<br/>Authentication + tenant routing"]
+    INBOX[("PostgreSQL<br/>Inbox, business records, outbox")]
+    QUEUE["Redis + Celery<br/>Background jobs and retries"]
+    STT["Speech-to-text<br/>OpenAI / ElevenLabs"]
+    AI["Structured intent extraction<br/>OpenAI + validation"]
+    CHECK{"Details complete<br/>and owner confirmed?"}
+    CORE["Inventory + accounting<br/>Atomic posting"]
+    REPLY["Clarification / confirmation<br/>Text or speech generation"]
+
+    OWNER --> META --> GATEWAY --> API
+    API --> INBOX
+    API --> QUEUE --> STT --> AI --> CHECK
+    CHECK -->|"Missing details"| REPLY
+    CHECK -->|"Confirmed"| CORE --> INBOX
+    CORE --> REPLY
+    REPLY --> META
+    META --> OWNER
 ```
 
-Only the webhook gateway may be exposed for a deliberately authorized callback test.
-Developer/admin endpoints, PostgreSQL and Redis remain local. No tunnel is started by setup.
+The architecture separates WhatsApp transport, speech processing, business validation, and financial posting. A durable inbox/outbox and background workers help the system recover from failures without creating duplicate business transactions.
 
-## Technology stack
+### Technology stack
 
-Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL 17, Redis 7,
-Celery, HTTPX, FFmpeg/FFprobe, Pytest, Ruff, Docker Compose and uv with a committed lockfile.
-External provider SDKs are not required: adapters use bounded HTTP behind shared protocols.
+| Layer | Technologies |
+| --- | --- |
+| Messaging | Meta WhatsApp Cloud API; signed webhooks and authenticated media retrieval |
+| Backend | Python 3.12, FastAPI, Pydantic v2 |
+| AI | OpenAI transcription and structured extraction; ElevenLabs transcription; configurable TTS |
+| Background processing | Redis, Celery, Celery Beat |
+| Data | PostgreSQL 17, SQLAlchemy 2, Alembic |
+| Audio | FFmpeg and FFprobe |
+| Tooling | Docker Compose, uv, Pytest, Ruff |
 
-## Prerequisites
+## Quick start
 
-- Python 3.12, Git and uv; Docker Desktop/Engine with Compose.
-- FFmpeg and FFprobe on PATH for host audio tests/demos; the Docker image includes them.
-- Available loopback ports. Do not stop another project to resolve a conflict.
-- No external API account or key is needed for mock development.
+Run the application locally in **mock mode**—no WhatsApp account, cloud deployment, or paid API key is required to explore the core business workflows.
 
-## Installation and isolated Docker setup
+### Prerequisites
 
-PowerShell examples, from this repository root:
+- Python **3.12**, Git, and [uv](https://docs.astral.sh/uv/)
+- Docker Desktop / Docker Engine with Compose
+- FFmpeg and FFprobe on `PATH` for host-side audio tests (already included in the Docker image)
+
+### 1. Clone and configure
 
 ```powershell
 git clone https://github.com/kachoayoubkhan/multilingual-whatsapp-business-assistant.git
@@ -80,38 +125,53 @@ uv sync --locked
 .\.venv\Scripts\python.exe scripts\configure_local.py
 ```
 
-The configuration helper creates an ignored `.env`, random local database/Redis passwords,
-a unique Compose project name and free API/database/Redis ports. It preserves an existing
-`.env`. Review `APP_COMPOSE_PORT` (default 58038) and gateway port 58039 independently before
-starting the optional runtime profile. Never reuse another project's Compose name/volumes.
+The setup helper creates a local ignored `.env` with isolated development credentials and Compose settings. It does not overwrite an existing `.env`.
+
+### 2. Start local services
 
 ```powershell
 docker compose up -d --wait postgres redis
 .\.venv\Scripts\python.exe -m alembic upgrade head
+
 docker compose --profile runtime build api
 docker compose --profile runtime up -d --no-deps --wait api worker beat
+```
+
+### 3. Check the API
+
+```powershell
 Invoke-RestMethod http://127.0.0.1:58038/health
 ```
 
-PostgreSQL/Redis bind to loopback only. Application startup does not create tables or run
-migrations. Use only this checkout's Compose project; never prune Docker, flush Redis,
-downgrade the public schema or delete shared resources. Linux/macOS use `.venv/bin/python`.
+The port above is the default local Compose API port; use your configured `APP_COMPOSE_PORT` if changed. Local interactive API documentation is available at `/docs`. The public-facing webhook gateway is deliberately separate from the full API.
 
-## Host development
+> On Linux or macOS, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`.
+
+## Try a business workflow
+
+Run the isolated demonstrations after starting the local services:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\run_local.py
+.\.venv\Scripts\python.exe scripts\demo_voice_sale.py --payment cash
+.\.venv\Scripts\python.exe scripts\demo_voice_sale.py --payment credit
+.\.venv\Scripts\python.exe scripts\smoke_runtime.py
 ```
 
-The supplied launcher binds the host API to loopback, using the configured `APP_PORT`.
-Swagger documentation is available locally at `/docs`; it is never forwarded by the gateway.
-Settings changes require a normal host process restart. For Docker, recreate affected
-runtime containers with `docker compose --profile runtime up -d --no-deps --wait api worker beat`;
-a restart alone does not refresh container environment values.
+The cash-sale demo starts with **100 kg of sugar**, processes a **10 kg sale at PKR 180/kg**, confirms **PKR 1,800**, and verifies that stock becomes **90 kg**. It also checks that duplicate delivery cannot record the sale twice. The demo runs against disposable synthetic data and does not touch real business accounts.
 
-## API configuration — placeholders only
+*Mock audio is not real speech synthesis. Real speech providers and messaging require separate configuration and authorized testing.*
 
-Edit your ignored `.env` privately. Leave live/paid gates disabled for normal development:
+## Connecting AI and WhatsApp services
+
+External integrations are optional for local development. To enable them for an authorized environment, configure the existing private `.env` using [`.env.example`](.env.example) and the project's configuration documentation.
+
+| Integration | Purpose | Default |
+| --- | --- | --- |
+| OpenAI | Speech transcription, structured business extraction, optional TTS | Mocked |
+| ElevenLabs | Speech transcription and optional TTS | Mocked |
+| Meta WhatsApp Cloud API | Inbound webhooks, media access, and outbound replies | Mocked |
+
+For example, the main provider switches are:
 
 ```dotenv
 WHATSAPP_BACKEND=mock
@@ -121,51 +181,38 @@ EXTRACTION_PROVIDER=mock
 TTS_PROVIDER=mock
 PAID_APIS_ENABLED=false
 VOICE_REPLIES_ENABLED=false
-OPENAI_API_KEY="" # Intentionally empty placeholder
-ELEVENLABS_API_KEY="" # Intentionally empty placeholder
-WHATSAPP_ACCESS_TOKEN="" # Intentionally empty placeholder
-WHATSAPP_VERIFY_TOKEN="" # Intentionally empty placeholder
-META_APP_SECRET="" # Intentionally empty placeholder
 ```
 
-See [`.env.example`](.env.example) for model names and bounds. Empty provider keys are
-intentional placeholders. Never put keys in source, shell history, commits, screenshots
-or issue reports. Credentials/provider names alone do not authorize real traffic.
-Published model defaults are configurable and may become deprecated; check provider
-support and account access before separately approving any paid test.
+**Do not commit actual API keys, app secrets, verification tokens, phone numbers, or recordings.** Live sends and paid provider calls have independent opt-in gates. An authorized WhatsApp business account, correctly registered channel/owner identities, and Meta messaging eligibility are required for live operation.
 
-| Local API | Purpose |
+### Core integration endpoints
+
+| Endpoint | Purpose |
 | --- | --- |
-| `POST /api/v1/businesses` | Create a development tenant and owner |
-| `POST /api/v1/auth/login` | Obtain a private bearer session |
-| `PUT /api/v1/whatsapp/channels` | Owner registers an authorized phone/WABA pair idempotently |
-| `PUT /api/v1/whatsapp/identities` | Link that channel to the authenticated owner's WhatsApp identity |
-| `GET/POST /api/v1/whatsapp/webhook` | Meta challenge / signed message and status callbacks |
+| `POST /api/v1/businesses` | Create a development business and owner |
+| `POST /api/v1/auth/login` | Authenticate an owner |
+| `PUT /api/v1/whatsapp/channels` | Register an authorized phone-number / WABA mapping |
+| `PUT /api/v1/whatsapp/identities` | Associate the channel with an authorized owner |
+| `GET /api/v1/whatsapp/webhook` | Verify Meta's webhook challenge |
+| `POST /api/v1/whatsapp/webhook` | Receive signed WhatsApp event callbacks |
 
-Owner/tenant IDs come from bearer authentication, not message claims. No incoming webhook
-automatically registers a channel or owner. An unknown channel is acknowledged without
-creating work and emits `channel_unmapped`. Do not register fictional Dashboard sample
-identifiers as real business assets or bypass provider restrictions.
+Unknown channels are safely acknowledged without triggering unauthorized processing. The webhook gateway only exposes permitted callback routes, not administrative endpoints.
 
-## Mock demonstrations
+## Reliability and security
 
-After local services and migrations are ready:
+The application is designed to protect business records and recover from messaging failures:
 
-```powershell
-.\.venv\Scripts\python.exe scripts\demo_voice_sale.py --payment cash
-.\.venv\Scripts\python.exe scripts\demo_voice_sale.py --payment credit
-.\.venv\Scripts\python.exe scripts\smoke_runtime.py
-```
+- **Confirmation-first financial posting:** no business transaction is committed from an unconfirmed interpretation.
+- **Tenant isolation:** records and channel mappings are scoped to authenticated businesses.
+- **Idempotency and ordered processing:** duplicate webhooks cannot silently produce duplicate transactions.
+- **Durable processing:** database-backed inbox/outbox, retry limits, leases, and recovery jobs.
+- **Webhook security:** challenge verification, raw-body signature validation, and a restricted public gateway.
+- **Conservative delivery handling:** uncertain outbound sends are quarantined rather than blindly resent.
+- **Privacy-conscious configuration:** provider credentials stay in local environment settings; application logs redact sensitive fields.
 
-The isolated demos create a uniquely owned disposable PostgreSQL schema, seed a synthetic
-PKR shop with 100 kg Sugar and Urdu/Hindi/Roman Urdu aliases, ask cash/credit, create a
-PKR1800 draft for 10 kg at PKR180/kg and require an explicit owner WhatsApp confirmation.
-Only synthetic fixture confirmation posts; stock becomes 90 kg and duplicates cannot
-post again. Credit requires a customer. The schema is removed afterward; actual public
-business data is preserved. Mock TTS generates synthetic transport audio, not intelligible
-speech. Provider/language accuracy cannot be established from these fixtures.
+See [SECURITY.md](SECURITY.md) for more details.
 
-## Testing
+## Testing and quality
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
@@ -173,9 +220,7 @@ speech. Provider/language accuracy cannot be established from these fixtures.
 .\.venv\Scripts\ruff.exe format --check .
 ```
 
-Default tests use isolated in-memory resources and mock external HTTP. Real FFmpeg tests
-need local codecs. To run all infrastructure/concurrency tests against only your own
-configured local PostgreSQL and Redis:
+To run the optional PostgreSQL/Redis integration suite against **your own isolated local services**:
 
 ```powershell
 $env:RUN_INTEGRATION='1'
@@ -184,43 +229,31 @@ Remove-Item Env:\RUN_INTEGRATION
 .\.venv\Scripts\python.exe -m alembic check
 ```
 
-PostgreSQL mutation tests migrate and remove only their own unique `test_milestones_*`
-schema. They never reset the public schema. Do not point tests at another project's DB.
-Release-specific validation is recorded in [the verification report](docs/VERIFICATION.md).
+The test suite covers business rules, authorization, tenant isolation, confirmation workflows, retries, deduplication, and webhook behavior. Consult the [verification report](docs/VERIFICATION.md) for the repository's recorded test evidence.
 
-## Security design
+## Product maturity
 
-- Password hashing and expiring hashed bearer tokens; tenant-scoped records/composite FKs.
-- Business row locks, server-side Decimal totals, immutable drafts and explicit confirmations.
-- Constant-time raw-body webhook HMAC, exact channel mapping and owner nonce checks.
-- Durable unique message/idempotency constraints, lease fencing, bounded retries and ordering.
-- Uncertain real delivery is quarantined; provider timeouts never justify blind resending.
-- Media URL/protocol allowlists, bounded FFmpeg processing, redacted diagnostics and no
-  tokens/phone numbers/message content in supplied request logs.
-- Independent paid/live opt-in, bounded duration/text/tokens and pre-call usage reservations.
-  Reservation estimates are not guaranteed provider billing ceilings.
-- `.env`, audio, runtime output, database files, logs and virtual environments are ignored.
-  Local private artifacts are not encrypted: protect filesystem access and retention.
+**This repository is an actively developed product prototype, not a production service.** The core inventory/accounting workflows, background processing, mock WhatsApp conversations, webhook security, and initial real Urdu speech experiments have been tested. The Meta webhook callback has also been verified independently.
 
-See [security guidance](SECURITY.md) and [public release scope](docs/PUBLIC_RELEASE.md).
+A complete live WhatsApp voice-note → clarification → confirmed financial posting → spoken WhatsApp reply flow **has not yet been validated with an unrestricted production-eligible WhatsApp Business Account**. Regional-language accuracy, provider reliability, business onboarding, and operational controls require additional evaluation before commercial use.
 
-## Current limitations
+### Roadmap
 
-- Real WhatsApp production send/receive has **not** been fully verified; this application
-  is **not production-ready**. Callback transport tests are not production acceptance.
-- Account eligibility, recipient consent, provider access and webhook reachability require
-  separate authorized checks. No restriction-bypass workflow is supported.
-- Urdu/Hindi provider contracts and deterministic mock extraction are implemented, but
-  accuracy/intelligibility require independent human evaluation. Regional-language
-  fixtures are illustrative, not acoustic benchmarks. Missing confidence asks clarification.
-- Broader tax, returns/reversals, invoice allocation, valuation/COGS and retention policies
-  remain incomplete. No customer-facing dashboard is provided.
-- A temporary HTTPS tunnel is optional and must target the webhook-only gateway, never
-  the full API. It is not created by installation and does not provide production hosting.
+- [ ] Authorized live WhatsApp pilot with a real, eligible business
+- [ ] Native-speaker evaluation for Urdu, Pashto, Punjabi, Sindhi, Saraiki, and Balochi
+- [ ] Stronger noisy-audio and code-switching benchmarks
+- [ ] Streamlined business onboarding and operational monitoring
+- [ ] Returns, reversals, invoice allocation, and advanced accounting workflows
+- [ ] Production deployment, retention controls, and security review
 
-## Future improvements
+## Contributing
 
-Native-speaker clean/noisy/code-switching evaluations; broader intent and entity benchmarks;
-reviewed retention and human handoff; finer staff roles and rate limits; returns/reversals,
-invoice settlement allocation and accounting extensions; renewed provider compatibility
-checks and controlled real WhatsApp acceptance after account authorization.
+Contributions, bug reports, and product feedback are welcome. Please open an [issue](https://github.com/kachoayoubkhan/multilingual-whatsapp-business-assistant/issues) with a reproducible description. Do not include API keys, customer details, recordings, or other private information in public issues.
+
+---
+
+<div align="center">
+
+**A more accessible way to run a business—one conversation at a time.**
+
+</div>
