@@ -1,0 +1,14 @@
+{
+  "description": "Synthetic transcript contracts, NOT recorded speech accuracy evidence. Native-speaker audio evaluation remains required.",
+  "cases": [
+    {"id": "ur-sugar-sale", "language": "ur", "reference": "Aaj 10 kilo cheeni 180 rupay kilo ke hisaab se bechi hai.", "enabled_initially": true, "audio_verified": false},
+    {"id": "hi-sugar-sale", "language": "hi", "reference": "आज 10 किलो चीनी 180 रुपये किलो के हिसाब से बेची है।", "enabled_initially": true, "audio_verified": false},
+    {"id": "ps-review", "language": "ps", "reference": "لس کیلو بوره", "enabled_initially": false, "audio_verified": false},
+    {"id": "pa-review", "language": "pa", "reference": "ਦਸ ਕਿਲੋ ਖੰਡ", "enabled_initially": false, "audio_verified": false},
+    {"id": "sd-review", "language": "sd", "reference": "ڏهه ڪلو کنڊ", "enabled_initially": false, "audio_verified": false},
+    {"id": "skr-review", "language": "skr", "reference": "دس کلو چینی", "enabled_initially": false, "audio_verified": false},
+    {"id": "bal-review", "language": "bal", "reference": "شکر", "enabled_initially": false, "audio_verified": false},
+    {"id": "mixed-review", "language": "ur", "reference": "Aaj sugar sale ten kilo", "enabled_initially": false, "audio_verified": false, "issues": ["mixed_language"]},
+    {"id": "noisy-review", "language": "ur", "reference": "[inaudible]", "enabled_initially": false, "audio_verified": false, "issues": ["unclear_audio"]}
+  ]
+}

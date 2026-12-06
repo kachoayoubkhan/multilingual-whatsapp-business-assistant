@@ -1,0 +1,11 @@
+{
+  "operation": "sale",
+  "product": "Sugar",
+  "aliases": ["cheeni", "چینی", "चीनी"],
+  "quantity": "10",
+  "unit": "kg",
+  "unit_price": "180",
+  "currency": "PKR",
+  "language": "ur",
+  "reference_text": null
+}

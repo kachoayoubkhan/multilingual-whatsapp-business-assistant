@@ -1,0 +1,9 @@
+{
+  "audio_max_seconds": 15,
+  "extraction_max_input_chars": 2048,
+  "extraction_max_output_tokens": 512,
+  "tts_max_chars": 300,
+  "paid_daily_call_limit": 5,
+  "paid_daily_budget_usd": "0.20",
+  "provider_timeout_seconds": 20
+}

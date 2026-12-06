@@ -1,0 +1,75 @@
+{
+  "source": "Synthetic Urdu/Hindi script and currency regression contracts; no user recording or provider output",
+  "transcriptions": {
+    "openai": {
+      "text": "دس کلو چینی 180 روپے کلو بیچی ہے۔",
+      "provider": "openai",
+      "model": "gpt-transcribe",
+      "reported_language": null,
+      "language": "hi",
+      "language_probability": null,
+      "detected_languages": [
+        "hi"
+      ],
+      "issues": [],
+      "language_accuracy_verified": false
+    },
+    "elevenlabs": {
+      "text": "10 किलो चीनी 180 रुपये किलो बेची है।",
+      "provider": "elevenlabs",
+      "model": "scribe_v3",
+      "reported_language": "hin",
+      "language": "hi",
+      "language_probability": 0.99,
+      "detected_languages": [
+        "hi"
+      ],
+      "issues": [],
+      "language_accuracy_verified": false
+    }
+  },
+  "extractions": {
+    "openai": {
+      "operation": "sale",
+      "lines": [
+        {
+          "product": "چینی",
+          "quantity": "10",
+          "unit": "کلو",
+          "unit_price": "180"
+        }
+      ],
+      "customer": null,
+      "supplier": null,
+      "amount": null,
+      "total": null,
+      "amount_paid": null,
+      "payment_type": "unknown",
+      "currency": "PKR",
+      "description": "Synthetic sale fixture",
+      "language": "ur",
+      "certainty": "high"
+    },
+    "elevenlabs": {
+      "operation": "sale",
+      "lines": [
+        {
+          "product": "चीनी",
+          "quantity": "10",
+          "unit": "किलो",
+          "unit_price": "180"
+        }
+      ],
+      "customer": null,
+      "supplier": null,
+      "amount": null,
+      "total": null,
+      "amount_paid": null,
+      "payment_type": "unknown",
+      "currency": "INR",
+      "description": "Synthetic sale fixture",
+      "language": "hi",
+      "certainty": "high"
+    }
+  }
+}

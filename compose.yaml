@@ -1,0 +1,121 @@
+name: ${COMPOSE_PROJECT_NAME:?Generate .env using scripts/configure_local.py}
+
+x-runtime: &runtime
+  build: .
+  image: ${COMPOSE_PROJECT_NAME}-backend:local
+  profiles: [runtime]
+  restart: "no"
+  init: true
+  networks: [local]
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  environment: &runtime-env
+    COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
+    APP_ENV: local
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: ${POSTGRES_DB}
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_PASSWORD: ${REDIS_PASSWORD}
+    WHATSAPP_BACKEND: ${WHATSAPP_BACKEND:-mock}
+    WHATSAPP_REAL_CALLS_ENABLED: ${WHATSAPP_REAL_CALLS_ENABLED:-false}
+    WHATSAPP_GRAPH_API_VERSION: ${WHATSAPP_GRAPH_API_VERSION:-v23.0}
+    WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+    # GET verification and POST HMAC use these exact names. After changing .env,
+    # recreate api/worker/beat; restarting existing containers retains old env values.
+    WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+    META_APP_SECRET: ${META_APP_SECRET:-}
+    STT_PROVIDER: ${STT_PROVIDER:-mock}
+    EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-mock}
+    TTS_PROVIDER: ${TTS_PROVIDER:-mock}
+    PAID_APIS_ENABLED: ${PAID_APIS_ENABLED:-false}
+    VOICE_REPLIES_ENABLED: ${VOICE_REPLIES_ENABLED:-false}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+    ELEVENLABS_STT_MODEL: ${ELEVENLABS_STT_MODEL:-scribe_v3}
+    OPENAI_STT_MODEL: ${OPENAI_STT_MODEL:-gpt-transcribe}
+    OPENAI_EXTRACTION_MODEL: ${OPENAI_EXTRACTION_MODEL:-gpt-4.1-mini}
+    ELEVENLABS_TTS_MODEL: ${ELEVENLABS_TTS_MODEL:-eleven_v3}
+    ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
+    OPENAI_TTS_MODEL: ${OPENAI_TTS_MODEL:-gpt-4o-mini-tts}
+    OPENAI_TTS_VOICE: ${OPENAI_TTS_VOICE:-coral}
+    STT_LANGUAGE_PROBABILITY_MIN: ${STT_LANGUAGE_PROBABILITY_MIN:-0.8}
+    PAID_DAILY_CALL_LIMIT: ${PAID_DAILY_CALL_LIMIT:-20}
+    PAID_DAILY_BUDGET_USD: ${PAID_DAILY_BUDGET_USD:-1.00}
+    STT_RESERVE_USD_PER_MINUTE: ${STT_RESERVE_USD_PER_MINUTE:-0.05}
+    EXTRACTION_RESERVE_USD: ${EXTRACTION_RESERVE_USD:-0.05}
+    TTS_RESERVE_USD_PER_1000_CHARS: ${TTS_RESERVE_USD_PER_1000_CHARS:-0.10}
+    EXTRACTION_MAX_INPUT_CHARS: ${EXTRACTION_MAX_INPUT_CHARS:-8000}
+    EXTRACTION_MAX_OUTPUT_TOKENS: ${EXTRACTION_MAX_OUTPUT_TOKENS:-1500}
+    TTS_MAX_CHARS: ${TTS_MAX_CHARS:-2000}
+    PROVIDER_TIMEOUT_SECONDS: ${PROVIDER_TIMEOUT_SECONDS:-20}
+
+services:
+  api:
+    <<: *runtime
+    ports:
+      - "127.0.0.1:${APP_COMPOSE_PORT:-58038}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+
+  worker:
+    <<: *runtime
+    command: ["celery", "-A", "whatsapp_assistant.worker:celery_app", "worker", "--loglevel=WARNING", "--concurrency=2"]
+
+  beat:
+    <<: *runtime
+    command: ["celery", "-A", "whatsapp_assistant.worker:celery_app", "beat", "--loglevel=WARNING", "--schedule=/tmp/celerybeat-schedule"]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: "no"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55437}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [local]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    restart: "no"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56387}:6379"
+    volumes:
+      - redis_data:/data
+    networks: [local]
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  local:
+    driver: bridge
